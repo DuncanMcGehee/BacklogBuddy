@@ -8,18 +8,21 @@ vi.mock('./services/rawgService', () => ({
 }));
 
 describe('App', () => {
+  sessionStorage.clear();
   beforeEach(() => {
     localStorage.clear();
     window.history.pushState({}, '', '/');
   });
 
-  test('renders the header navigation', async () => {
+    test('renders the header navigation for logged-out visitors', async () => {
     render(<App />);
 
     expect(screen.getByText('🎮 BacklogBuddy')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Browse' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /My Backlog/ })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'About' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Login' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Register' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /My Backlog/ })).not.toBeInTheDocument();
     await screen.findByText('No games found.');
   });
 
