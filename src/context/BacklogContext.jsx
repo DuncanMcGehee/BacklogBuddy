@@ -1,4 +1,5 @@
 import { createContext, useContext, useState, useEffect } from 'react';
+import PropTypes from 'prop-types';
 
 const BacklogContext = createContext(null);
 const STORAGE_KEY = 'backlogbuddy-entries';
@@ -64,6 +65,10 @@ export function BacklogProvider({ children }) {
     </BacklogContext.Provider>
   );
 }
+
+BacklogProvider.propTypes = {
+  children: PropTypes.node.isRequired
+};
 
 export function useBacklog() {
   const context = useContext(BacklogContext);

@@ -10,6 +10,8 @@ function HomePage() {
   const [error, setError] = useState(null);
   const [query, setQuery] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
+  // NEW: bumping this number re-runs the fetch effect for the Try Again button
+  const [retryCount, setRetryCount] = useState(0);
 
   useEffect(() => {
     const fetchGames = async () => {
@@ -29,7 +31,7 @@ function HomePage() {
     };
 
     fetchGames();
-  }, [searchTerm]);
+  }, [searchTerm, retryCount]); // CHANGED: added retryCount
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -66,7 +68,13 @@ function HomePage() {
       </form>
 
       {loading && <LoadingSpinner />}
-      {error && <ErrorMessage message={error} />}
+      {/* CHANGED: pass onRetry so the error box shows a Try Again button */}
+      {error && (
+        <ErrorMessage
+          message={error}
+          onRetry={() => setRetryCount(count => count + 1)}
+        />
+      )}
       {!loading && !error && <GameGrid games={games} />}
     </div>
   );

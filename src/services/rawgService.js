@@ -1,38 +1,51 @@
 const API_KEY = import.meta.env.VITE_RAWG_API_KEY;
 const BASE_URL = import.meta.env.VITE_RAWG_BASE_URL;
 
-export async function getPopularGames() {
-  const response = await fetch(
-    `${BASE_URL}/games?key=${API_KEY}&ordering=-added&page_size=20`
-  );
+// Fetches JSON and retries on network failures and server (5xx) errors.
+// Client errors (4xx) such as a bad key will not succeed on retry, so they stop immediately.
+async function fetchJson(url, errorMessage, retries = 2) {
+  let lastError = new Error(errorMessage);
 
-  if (!response.ok) {
-    throw new Error('Failed to fetch games');
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    try {
+      const response = await fetch(url);
+
+      if (response.ok) {
+        return await response.json();
+      }
+
+      lastError = new Error(errorMessage);
+      if (response.status < 500) {
+        break;
+      }
+    } catch {
+      // Network failure: keep a clean error and try again
+      lastError = new Error(errorMessage);
+    }
   }
 
-  const data = await response.json();
+  throw lastError;
+}
+
+export async function getPopularGames() {
+  const data = await fetchJson(
+    `${BASE_URL}/games?key=${API_KEY}&ordering=-added&page_size=20`,
+    'Failed to fetch games'
+  );
   return data.results;
 }
 
 export async function searchGames(query) {
-  const response = await fetch(
-    `${BASE_URL}/games?key=${API_KEY}&search=${encodeURIComponent(query)}&page_size=20`
+  const data = await fetchJson(
+    `${BASE_URL}/games?key=${API_KEY}&search=${encodeURIComponent(query)}&page_size=20`,
+    'Failed to search games'
   );
-
-  if (!response.ok) {
-    throw new Error('Failed to search games');
-  }
-
-  const data = await response.json();
   return data.results;
 }
 
 export async function getGameById(id) {
-  const response = await fetch(`${BASE_URL}/games/${id}?key=${API_KEY}`);
-
-  if (!response.ok) {
-    throw new Error('Failed to fetch game details');
-  }
-
-  return await response.json();
+  return await fetchJson(
+    `${BASE_URL}/games/${id}?key=${API_KEY}`,
+    'Failed to fetch game details'
+  );
 }
