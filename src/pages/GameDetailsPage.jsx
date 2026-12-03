@@ -1,8 +1,9 @@
 import { useState, useEffect } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, Link, useNavigate, useLocation } from 'react-router-dom';
 import LoadingSpinner from '../components/LoadingSpinner';
 import ErrorMessage from '../components/ErrorMessage';
 import { useBacklog } from '../context/BacklogContext';
+import { useAuth } from '../context/AuthContext';
 import { getGameById } from '../services/rawgService';
 
 function GameDetailsPage() {
@@ -10,7 +11,11 @@ function GameDetailsPage() {
   const [game, setGame] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [retryCount, setRetryCount] = useState(0);
   const { addToBacklog, removeFromBacklog, isInBacklog } = useBacklog();
+  const { isAuthenticated } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
 
   useEffect(() => {
     const fetchGame = async () => {
@@ -28,7 +33,7 @@ function GameDetailsPage() {
     };
 
     fetchGame();
-  }, [id]);
+  }, [id, retryCount]);
 
   if (loading) {
     return <LoadingSpinner />;
@@ -37,7 +42,10 @@ function GameDetailsPage() {
   if (error) {
     return (
       <div>
-        <ErrorMessage message={error} />
+        <ErrorMessage
+          message={error}
+          onRetry={() => setRetryCount(count => count + 1)}
+        />
         <Link to="/" className="back-link">← Back to Browse</Link>
       </div>
     );
@@ -48,6 +56,12 @@ function GameDetailsPage() {
   const platforms = game.platforms?.map(item => item.platform.name).join(', ');
 
   const handleClick = () => {
+    // Backlogs belong to users, so logged-out visitors log in first
+    if (!isAuthenticated) {
+      navigate('/login', { state: { from: location.pathname } });
+      return;
+    }
+
     if (saved) {
       removeFromBacklog(game.id);
     } else {
@@ -80,6 +94,7 @@ function GameDetailsPage() {
       {game.description_raw && (
         <div className="details-description">
           <h3>About</h3>
+          {/* Rendered as plain text. React escapes it, so no HTML from the API can run (XSS) */}
           <p>{game.description_raw}</p>
         </div>
       )}

@@ -20,6 +20,16 @@ describe('HomePage', () => {
     getPopularGames.mockResolvedValue(mockGames);
   });
 
+  test('shows a Try Again button that fetches the games again', async () => {
+    getPopularGames.mockRejectedValueOnce(new Error('fail'));
+    renderWithProviders(<HomePage />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Try Again' }));
+
+    expect(await screen.findByText('Game One')).toBeInTheDocument();
+    expect(getPopularGames).toHaveBeenCalledTimes(2);
+  });
+
   test('shows a loading message and then the popular games', async () => {
     renderWithProviders(<HomePage />);
 

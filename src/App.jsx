@@ -12,6 +12,7 @@ import AboutPage from './pages/AboutPage';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
 import NotFoundPage from './pages/NotFoundPage';
+import AdminPage from './pages/AdminPage';
 import './App.css';
 
 function App() {
@@ -35,8 +36,14 @@ function App() {
                     <ProtectedRoute>
                       <BacklogPage />
                     </ProtectedRoute>
-                  }
-                />
+                  } />
+                  <Route
+                  path="/admin"
+                  element={
+                    <ProtectedRoute adminOnly>
+                      <AdminPage />
+                    </ProtectedRoute>
+                  } />
                 <Route path="*" element={<NotFoundPage />} />
               </Routes>
             </main>

@@ -8,9 +8,9 @@ vi.mock('./services/rawgService', () => ({
 }));
 
 describe('App', () => {
-  sessionStorage.clear();
   beforeEach(() => {
     localStorage.clear();
+    sessionStorage.clear();
     window.history.pushState({}, '', '/');
   });
 
@@ -49,5 +49,32 @@ describe('App', () => {
     render(<App />);
 
     expect(screen.getByText('404 - Page Not Found')).toBeInTheDocument();
+  });
+
+  test('sends a logged-out visitor from the backlog page to login', async () => {
+    window.history.pushState({}, '', '/backlog');
+    render(<App />);
+
+    expect(await screen.findByRole('heading', { name: 'Log In' })).toBeInTheDocument();
+  });
+
+  test('lets a visitor register and then log out', async () => {
+    window.history.pushState({}, '', '/register');
+    render(<App />);
+
+    fireEvent.change(screen.getByLabelText('Username'), { target: { value: 'alice' } });
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'test1234' } });
+    fireEvent.change(screen.getByLabelText('Confirm Password'), {
+      target: { value: 'test1234' }
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Create Account' }));
+
+    expect(await screen.findByRole('link', { name: /My Backlog/ })).toBeInTheDocument();
+    expect(screen.getByText('Account created. Welcome, alice!')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Logout' }));
+
+    expect(await screen.findByRole('link', { name: 'Login' })).toBeInTheDocument();
+    await screen.findByText('No games found.');
   });
 });

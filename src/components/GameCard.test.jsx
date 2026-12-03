@@ -1,5 +1,6 @@
 import { screen, fireEvent } from '@testing-library/react';
-import { renderWithProviders } from '../testUtils';
+import { Routes, Route } from 'react-router-dom';
+import { renderWithProviders, loginAs } from '../testUtils';
 import GameCard from './GameCard';
 
 const mockGame = {
@@ -14,7 +15,8 @@ const mockGame = {
 describe('GameCard', () => {
   beforeEach(() => {
     localStorage.clear();
-  });
+    sessionStorage.clear();
+  })
 
   test('renders the game information', () => {
     renderWithProviders(<GameCard game={mockGame} />);
@@ -37,7 +39,8 @@ describe('GameCard', () => {
     expect(screen.getByText('No image')).toBeInTheDocument();
   });
 
-  test('toggles between add and remove when the button is clicked', () => {
+  test('toggles between add and remove when a logged-in user clicks the button', () => {
+    loginAs('tester');
     renderWithProviders(<GameCard game={mockGame} />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Add to Backlog' }));
@@ -45,5 +48,18 @@ describe('GameCard', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Remove from Backlog' }));
     expect(screen.getByRole('button', { name: 'Add to Backlog' })).toBeInTheDocument();
+  });
+
+  test('sends logged-out visitors to the login page when they click Add', () => {
+    renderWithProviders(
+      <Routes>
+        <Route path="/" element={<GameCard game={mockGame} />} />
+        <Route path="/login" element={<p>Login page</p>} />
+      </Routes>
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add to Backlog' }));
+
+    expect(screen.getByText('Login page')).toBeInTheDocument();
   });
 });

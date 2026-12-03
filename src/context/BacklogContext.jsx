@@ -1,37 +1,72 @@
 import { createContext, useContext, useState, useEffect } from 'react';
 import PropTypes from 'prop-types';
+import { useAuth } from './AuthContext';
 
 const BacklogContext = createContext(null);
-const STORAGE_KEY = 'backlogbuddy-entries';
+const STORAGE_KEY = 'backlogbuddy-backlogs';
 
-function loadEntries() {
+// Loads the saved backlogs, stored as { username: [entries] }
+function loadBacklogs() {
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
-    const parsed = saved ? JSON.parse(saved) : [];
-    return Array.isArray(parsed) ? parsed : [];
+    const parsed = saved ? JSON.parse(saved) : {};
+
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return {};
+    }
+
+    // Keep only users whose saved value is an array
+    return Object.fromEntries(
+      Object.entries(parsed).filter(([, list]) => Array.isArray(list))
+    );
   } catch {
-    return [];
+    return {};
   }
 }
 
+// Reads a user's list using hasOwn so odd usernames like "__proto__"
+// can never reach into Object.prototype
+function getEntriesFor(backlogs, username) {
+  return Object.hasOwn(backlogs, username) ? backlogs[username] : [];
+}
+
 export function BacklogProvider({ children }) {
-  const [entries, setEntries] = useState(loadEntries);
+  const { user } = useAuth();
+  const [backlogs, setBacklogs] = useState(loadBacklogs);
 
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(backlogs));
     } catch {
       console.error('Could not save backlog');
     }
-  }, [entries]);
+  }, [backlogs]);
+
+  const username = user?.username;
+
+  // The logged-in user's own list (empty when logged out)
+  const entries = username ? getEntriesFor(backlogs, username) : [];
+
+  // Applies a change to the current user's list only, without mutating state
+  const updateUserEntries = (updater) => {
+    if (!username) {
+      return;
+    }
+
+    setBacklogs(prev => ({
+      ...prev,
+      [username]: updater(getEntriesFor(prev, username))
+    }));
+  };
 
   const addToBacklog = (game) => {
-    setEntries(prev => {
-      if (prev.some(entry => entry.id === game.id)) {
-        return prev;
+    updateUserEntries(current => {
+      if (current.some(entry => entry.id === game.id)) {
+        return current;
       }
+
       return [
-        ...prev,
+        ...current,
         {
           id: game.id,
           name: game.name,
@@ -44,12 +79,12 @@ export function BacklogProvider({ children }) {
   };
 
   const removeFromBacklog = (id) => {
-    setEntries(prev => prev.filter(entry => entry.id !== id));
+    updateUserEntries(current => current.filter(entry => entry.id !== id));
   };
 
   const updateStatus = (id, status) => {
-    setEntries(prev =>
-      prev.map(entry => (entry.id === id ? { ...entry, status } : entry))
+    updateUserEntries(current =>
+      current.map(entry => (entry.id === id ? { ...entry, status } : entry))
     );
   };
 
@@ -59,7 +94,14 @@ export function BacklogProvider({ children }) {
 
   return (
     <BacklogContext.Provider
-      value={{ entries, addToBacklog, removeFromBacklog, updateStatus, isInBacklog }}
+      value={{
+        entries,
+        allBacklogs: backlogs,
+        addToBacklog,
+        removeFromBacklog,
+        updateStatus,
+        isInBacklog
+      }}
     >
       {children}
     </BacklogContext.Provider>

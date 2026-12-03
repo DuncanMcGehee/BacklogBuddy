@@ -1,5 +1,5 @@
 import { screen, fireEvent } from '@testing-library/react';
-import { renderWithProviders } from '../testUtils';
+import { renderWithProviders, loginAs } from '../testUtils';
 import BacklogPage from './BacklogPage';
 
 const seedEntries = [
@@ -7,9 +7,16 @@ const seedEntries = [
   { id: 2, name: 'Game Two', background_image: null, released: '2021-01-01', status: 'Playing' }
 ];
 
+// Saves entries the way BacklogContext stores them: { username: [entries] }
+function seedBacklog(entries) {
+  localStorage.setItem('backlogbuddy-backlogs', JSON.stringify({ tester: entries }));
+}
+
 describe('BacklogPage', () => {
   beforeEach(() => {
     localStorage.clear();
+    sessionStorage.clear();
+    loginAs('tester');
   });
 
   test('shows an empty message when there are no games', () => {
@@ -19,15 +26,26 @@ describe('BacklogPage', () => {
   });
 
   test('shows the saved games', () => {
-    localStorage.setItem('backlogbuddy-entries', JSON.stringify(seedEntries));
+    seedBacklog(seedEntries);
     renderWithProviders(<BacklogPage />);
 
     expect(screen.getByText('Game One')).toBeInTheDocument();
     expect(screen.getByText('Game Two')).toBeInTheDocument();
   });
 
+  test('only shows the logged-in user\'s games', () => {
+    localStorage.setItem(
+      'backlogbuddy-backlogs',
+      JSON.stringify({ someoneElse: seedEntries })
+    );
+    renderWithProviders(<BacklogPage />);
+
+    expect(screen.queryByText('Game One')).not.toBeInTheDocument();
+    expect(screen.getByText(/Your backlog is empty/)).toBeInTheDocument();
+  });
+
   test('filters games by status', () => {
-    localStorage.setItem('backlogbuddy-entries', JSON.stringify(seedEntries));
+    seedBacklog(seedEntries);
     renderWithProviders(<BacklogPage />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Playing (1)' }));
@@ -37,7 +55,7 @@ describe('BacklogPage', () => {
   });
 
   test('changes a game status', () => {
-    localStorage.setItem('backlogbuddy-entries', JSON.stringify([seedEntries[0]]));
+    seedBacklog([seedEntries[0]]);
     renderWithProviders(<BacklogPage />);
 
     fireEvent.change(screen.getByLabelText('Status'), {
@@ -49,7 +67,7 @@ describe('BacklogPage', () => {
   });
 
   test('removes a game from the backlog', () => {
-    localStorage.setItem('backlogbuddy-entries', JSON.stringify([seedEntries[0]]));
+    seedBacklog([seedEntries[0]]);
     renderWithProviders(<BacklogPage />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Remove' }));

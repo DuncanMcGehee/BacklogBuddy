@@ -1,11 +1,22 @@
-import { Link } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
+import PropTypes from 'prop-types';
 import { useBacklog } from '../context/BacklogContext';
+import { useAuth } from '../context/AuthContext';
 
 function GameCard({ game }) {
   const { addToBacklog, removeFromBacklog, isInBacklog } = useBacklog();
+  const { isAuthenticated } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
   const saved = isInBacklog(game.id);
 
   const handleClick = () => {
+    // Backlogs belong to users, so logged-out visitors log in first
+    if (!isAuthenticated) {
+      navigate('/login', { state: { from: location.pathname } });
+      return;
+    }
+
     if (saved) {
       removeFromBacklog(game.id);
     } else {
@@ -41,5 +52,18 @@ function GameCard({ game }) {
     </div>
   );
 }
+
+GameCard.propTypes = {
+  game: PropTypes.shape({
+    id: PropTypes.number.isRequired,
+    name: PropTypes.string.isRequired,
+    released: PropTypes.string,
+    background_image: PropTypes.string,
+    genres: PropTypes.arrayOf(
+      PropTypes.shape({ id: PropTypes.number, name: PropTypes.string })
+    ),
+    rating: PropTypes.number
+  }).isRequired
+};
 
 export default GameCard;

@@ -1,6 +1,6 @@
 import { screen, fireEvent } from '@testing-library/react';
 import { Routes, Route } from 'react-router-dom';
-import { renderWithProviders } from '../testUtils';
+import { renderWithProviders, loginAs } from '../testUtils';
 import GameDetailsPage from './GameDetailsPage';
 import { getGameById } from '../services/rawgService';
 
@@ -23,6 +23,7 @@ function renderDetails() {
   return renderWithProviders(
     <Routes>
       <Route path="/games/:id" element={<GameDetailsPage />} />
+      <Route path="/login" element={<p>Login page</p>} />
     </Routes>,
     { route: '/games/1' }
   );
@@ -31,6 +32,7 @@ function renderDetails() {
 describe('GameDetailsPage', () => {
   beforeEach(() => {
     localStorage.clear();
+    sessionStorage.clear();
     vi.clearAllMocks();
     getGameById.mockResolvedValue(mockGame);
   });
@@ -50,7 +52,8 @@ describe('GameDetailsPage', () => {
     expect(screen.getByText('A great game')).toBeInTheDocument();
   });
 
-  test('adds and removes the game from the backlog', async () => {
+  test('lets a logged-in user add and remove the game', async () => {
+    loginAs('tester');
     renderDetails();
 
     fireEvent.click(await screen.findByRole('button', { name: 'Add to Backlog' }));
@@ -60,6 +63,14 @@ describe('GameDetailsPage', () => {
     expect(screen.getByRole('button', { name: 'Add to Backlog' })).toBeInTheDocument();
   });
 
+  test('sends a logged-out visitor to the login page when they click Add', async () => {
+    renderDetails();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Add to Backlog' }));
+
+    expect(screen.getByText('Login page')).toBeInTheDocument();
+  });
+
   test('shows an error message when the request fails', async () => {
     getGameById.mockRejectedValue(new Error('fail'));
     renderDetails();
@@ -67,5 +78,15 @@ describe('GameDetailsPage', () => {
     expect(
       await screen.findByText('Failed to load this game. Please try again later.')
     ).toBeInTheDocument();
+  });
+
+  test('shows a Try Again button that fetches the game again', async () => {
+    getGameById.mockRejectedValueOnce(new Error('fail'));
+    renderDetails();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Try Again' }));
+
+    expect(await screen.findByText('Detail Game')).toBeInTheDocument();
+    expect(getGameById).toHaveBeenCalledTimes(2);
   });
 });
